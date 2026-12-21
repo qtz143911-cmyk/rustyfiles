@@ -1,0 +1,44 @@
+name: Build Android Core (rf-android)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "crates/rf-android/**"
+      - "crates/rf-core/**"
+      - "crates/rf-archive/**"
+
+jobs:
+  build-so:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain & Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - name: Install Android NDK
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r27c
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk
+
+      - name: Build librf_android.so
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 \
+            -o android-jniLibs \
+            build --release --manifest-path crates/rf-android/Cargo.toml
+
+      - name: Upload jniLibs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rustyfiles-android-jniLibs
+          path: android-jniLibs
